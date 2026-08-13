@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>我的投資 V2.1</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f7fb;color:#172033;font-family:-apple-system,BlinkMacSystemFont,"Noto Sans TC",sans-serif}
+main{max-width:800px;margin:auto;padding:16px 14px 95px}
+h1{margin:4px 0;font-size:26px}
+h3{margin:4px 0 12px}
+.muted{font-size:12px;color:#667085}
+.card{background:#fff;border-radius:17px;padding:15px;margin:10px 0;border:1px solid #e5e7eb}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi{background:#f8fafc;border-radius:12px;padding:12px}
+.kpi small{display:block;color:#667085}
+.kpi b{display:block;font-size:18px;margin-top:4px}
+.big{font-size:29px;font-weight:700}
+button{border:0;border-radius:10px;padding:10px 13px;background:#2563eb;color:#fff;font-size:14px}
+button.alt{background:#eef2ff;color:#1d4ed8}
+button.del{background:#fee2e2;color:#b42318}
+input{width:100%;border:1px solid #d0d5dd;border-radius:9px;padding:10px;font-size:16px;margin-top:4px}
+label{font-size:12px;color:#667085}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stock{border:1px solid #e5e7eb;border-radius:13px;padding:10px;margin:8px 0}
+.stocktop{display:flex;align-items:center;justify-content:space-between}
+.stockgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-top:8px}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+table{width:100%;border-collapse:collapse}
+th,td{font-size:12px;padding:8px 4px;border-bottom:1px solid #eee;text-align:right}
+th:first-child,td:first-child{text-align:left}
+.good{color:#16803c}.bad{color:#b42318}
+.bar{height:12px;background:#e5e7eb;border-radius:20px;overflow:hidden}
+.fill{height:100%;background:#2563eb}
+.hide{display:none}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;display:flex;justify-content:center;z-index:20}
+nav button{background:none;color:#667085;font-size:12px;padding:12px 10px}
+nav button.on{color:#2563eb;font-weight:700}
+#toast{position:fixed;bottom:85px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 13px;border-radius:10px;display:none;z-index:99;font-size:12px}
+@media(max-width:650px){.stockgrid{grid-template-columns:1fr 1fr}.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<main>
+
+<section id="home">
+<h1>📈 我的投資 V2.1</h1>
+<div class="muted">持股・資產・試算・退休</div>
+
+<div class="card">
+<div class="muted">總資產</div>
+<div class="big" id="total"></div>
+<div class="muted">目前行情模式：手動價格</div>
+</div>
+
+<div class="grid">
+<div class="kpi"><small>今日損益</small><b id="today"></b></div>
+<div class="kpi"><small>累積損益</small><b id="profit"></b></div>
+<div class="kpi"><small>預估年股息</small><b id="dividend"></b></div>
+<div class="kpi"><small>10年後資產</small><b id="future"></b></div>
+</div>
+
+<div class="card">
+<h3>50歲退休進度</h3>
+<div class="big" id="retire"></div>
+<div class="bar"><div class="fill" id="retireBar"></div></div>
+<p class="muted" id="retireText"></p>
+</div>
+</section>
+
+<section id="holdings" class="hide">
+<h1>我的持股</h1>
+
+<div class="card">
+<div class="actions">
+<button id="addStock">＋ 新增持股</button>
+<button class="alt" id="resetStocks">重設範例</button>
+</div>
+<div id="stockList"></div>
+</div>
+</section>
+
+<section id="settings" class="hide">
+<h1>投資設定</h1>
+
+<div class="card">
+<div class="fields">
+
+<div>
+<label>現金 / 其他資產</label>
+<input id="cash" type="number">
+</div>
+
+<div>
+<label>每月投入</label>
+<input id="monthly" type="number">
+</div>
+
+<div>
+<label>預期年化報酬 %</label>
+<input id="rate" type="number" step="0.1">
+</div>
+
+<div>
+<label>預估股息率 %</label>
+<input id="yield" type="number" step="0.1">
+</div>
+
+<div>
+<label>通膨率 %</label>
+<input id="inflation" type="number" step="0.1">
+</div>
+
+<div>
+<label>退休目標</label>
+<input id="target" type="number">
+</div>
+
+</div>
+
+<div class="actions">
+<button id="saveSettings">儲存設定</button>
+</div>
+</div>
+</section>
+
+<section id="forecast" class="hide">
+<h1>未來試算</h1>
+
+<div class="grid" id="yearCards"></div>
+
+<div class="card">
+<h3>不同年化報酬情境</h3>
+<table>
+<thead>
+<tr><th>年化</th><th>10年後</th><th>20年後</th></tr>
+</thead>
+<tbody id="scenario"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>退休提領</h3>
+<table>
+<thead>
+<tr><th>提領率</th><th>第一年可提領</th></tr>
+</thead>
+<tbody id="withdraw"></tbody>
+</table>
+</div>
+</section>
+
+<section id="portfolio" class="hide">
+<h1>資產配置</h1>
+
+<div class="card">
+<table>
+<thead>
+<tr><th>標的</th><th>市值</th><th>比例</th></tr>
+</thead>
+<tbody id="allocation"></tbody>
+</table>
+</div>
+
+<div class="card">
+<h3>熊市壓力測試</h3>
+
+<div class="fields">
+
+<div>
+<label>第幾年發生</label>
+<input id="crashYear" type="number" value="3">
+</div>
+
+<div>
+<label>下跌幅度 %</label>
+<input id="crashPct" type="number" value="30">
+</div>
+
+</div>
+
+<div class="actions">
+<button id="stressButton">開始測試</button>
+</div>
+
+<p class="muted" id="stressResult"></p>
+</div>
+</section>
+
+</main>
+
+<nav>
+<button data-page="home" class="on">總覽</button>
+<button data-page="holdings">持股</button>
+<button data-page="settings">設定</button>
+<button data-page="forecast">試算</button>
+<button data-page="portfolio">配置</button>
+</nav>
+
+<script>
+const $=id=>document.getElementById(id)
+const money=n=>'NT$ '+Math.round(Number(n)||0).toLocaleString('zh-TW')
+
+const defaultSettings={
+cash:0,
+monthly:20000,
+rate:8,
+yield:3.5,
+inflation:2,
+target:50000000
+}
+
+const defaultStocks=[
+{code:'0050',name:'元大台灣50',shares:10,cost:180,price:180,prev:180,div:3},
+{code:'00830',name:'國泰費城半導體',shares:20,cost:90,price:90,prev:90,div:1.5},
+{code:'00631L',name:'元大台灣50正2',shares:10,cost:100,price:100,prev:100,div:0},
+{code:'00981A',name:'主動式ETF',shares:10,cost:20,price:20,prev:20,div:3}
+]
+
+let settings=Object.assign({},defaultSettings,
+JSON.parse(localStorage.getItem('investment-settings')||'{}'))
+
+let stocks=JSON.parse(localStorage.getItem('investment-stocks')||'null')
+||JSON.parse(JSON.stringify(defaultStocks))
+
+function save(){
+localStorage.setItem('investment-settings',JSON.stringify(settings))
+localStorage.setItem('investment-stocks',JSON.stringify(stocks))
+}
+
+function toast(text){
+const t=$('toast')
+t.textContent=text
+t.style.display='block'
+setTimeout(()=>t.style.display='none',1800)
+}
+
+function marketValue(){
+return settings.cash+
+stocks.reduce((a,s)=>a+s.shares*s.price*1000,0)
+}
+
+function totalCost(){
+return stocks.reduce((a,s)=>a+s.shares*s.cost*1000,0)
+}
+
+function future(years,rate=settings.rate){
+let p=marketValue()
+for(let m=0;m<years*12;m++){
+p*=Math.pow(1+rate/100,1/12)
+p+=settings.monthly
+}
+return p
+}
+
+function render(){
+
+$('cash').value=settings.cash
+$('monthly').value=settings.monthly
+$('rate').value=settings.rate
+$('yield').value=settings.yield
+$('inflation').value=settings.inflation
+$('target').value=settings.target
+
+const total=marketValue()
+
+const profit=
+stocks.reduce((a,s)=>a+s.shares*(s.price-s.cost)*1000,0)
+
+const today=
+stocks.reduce((a,s)=>a+s.shares*(s.price-s.prev)*1000,0)
+
+$('total').textContent=money(total)
+
+$('profit').textContent=money(profit)
+$('profit').className=profit>=0?'good':'bad'
+
+$('today').textContent=money(today)
+$('today').className=today>=0?'good':'bad'
+
+const yearlyDividend=
+stocks.reduce((a,s)=>a+s.shares*s.price*1000*s.div/100,0)
+
+$('dividend').textContent=money(yearlyDividend)
+
+$('future').textContent=money(future(10))
+
+const retirement=future(10)
+
+$('retire').textContent=money(retirement)
+
+const progress=settings.target?
+Math.min(100,retirement/settings.target*100):0
+
+$('retireBar').style.width=progress+'%'
+
+$('retireText').textContent=
+`退休目標 ${money(settings.target)}，目前10年模擬達成度約 ${progress.toFixed(0)}%。`
+
+renderStocks()
+renderForecast()
+renderAllocation()
+}
+
+function renderStocks(){
+
+$('stockList').innerHTML=stocks.map((s,i)=>`
+
+<div class="stock">
+
+<div class="stocktop">
+
+<b>${s.code||'未命名'} ${s.name||''}</b>
+
+<button class="del deleteStock"
+data-index="${i}">刪除</button>
+
+</div>
+
+<div class="stockgrid">
+
+<div>
+<label>股票代號</label>
+<input data-index="${i}" data-field="code"
+value="${s.code}">
+</div>
+
+<div>
+<label>名稱</label>
+<input data-index="${i}" data-field="name"
+value="${s.name}">
+</div>
+
+<div>
+<label>張數</label>
+<input type="number" data-index="${i}"
+data-field="shares" value="${s.shares}">
+</div>
+
+<div>
+<label>成本 / 股</label>
+<input type="number" step="0.01"
+data-index="${i}" data-field="cost"
+value="${s.cost}">
+</div>
+
+<div>
+<label>目前價格</label>
+<input type="number" step="0.01"
+data-index="${i}" data-field="price"
+value="${s.price}">
+</div>
+
+<div>
+<label>前收</label>
+<input type="number" step="0.01"
+data-index="${i}" data-field="prev"
+value="${s.prev}">
+</div>
+
+<div>
+<label>股息率 %</label>
+<input type="number" step="0.1"
+data-index="${i}" data-field="div"
+value="${s.div}">
+</div>
+
+</div>
+
+<p class="muted">
+市值 ${money(s.shares*s.price*1000)}
+　損益
+<span class="${s.price>=s.cost?'good':'bad'}">
+${money(s.shares*(s.price-s.cost)*1000)}
+</span>
+</p>
+
+</div>
+
+`).join('')
+
+document.querySelectorAll('#stockList input')
+.forEach(input=>{
+
+input.addEventListener('change',()=>{
+
+const index=Number(input.dataset.index)
+const field=input.dataset.field
+
+stocks[index][field]=
+['code','name'].includes(field)
+?input.value
+:Number(input.value)
+
+save()
+render()
+
+})
+
+})
+
+document.querySelectorAll('.deleteStock')
+.forEach(btn=>{
+
+btn.addEventListener('click',()=>{
+
+stocks.splice(Number(btn.dataset.index),1)
+
+save()
+render()
+
+toast('已刪除持股')
+
+})
+
+})
+
+}
+
+function renderForecast(){
+
+$('yearCards').innerHTML=
+[5,10,20,30].map(y=>`
+
+<div class="kpi">
+<small>${y}年後</small>
+<b>${money(future(y))}</b>
+</div>
+
+`).join('')
+
+$('scenario').innerHTML=
+[5,7,8,9,11].map(r=>`
+
+<tr>
+<td>${r}%</td>
+<td>${money(future(10,r))}</td>
+<td>${money(future(20,r))}</td>
+</tr>
+
+`).join('')
+
+const p=future(10)
+
+$('withdraw').innerHTML=
+[3,4,4.5,5].map(w=>`
+
+<tr>
+<td>${w}%</td>
+<td>${money(p*w/100)}</td>
+</tr>
+
+`).join('')
+
+}
+
+function renderAllocation(){
+
+const total=marketValue()
+
+$('allocation').innerHTML=
+stocks.map(s=>{
+
+const value=s.shares*s.price*1000
+
+return `
+
+<tr>
+<td>${s.code}</td>
+<td>${money(value)}</td>
+<td>${total?(value/total*100).toFixed(1):0}%</td>
+</tr>
+
+`
+
+}).join('')
+
++`
+
+<tr>
+<td>現金 / 其他</td>
+<td>${money(settings.cash)}</td>
+<td>${total?(settings.cash/total*100).toFixed(1):0}%</td>
+</tr>
+
+`
+
+}
+
+document.querySelectorAll('nav button')
+.forEach(button=>{
+
+button.addEventListener('click',()=>{
+
+document.querySelectorAll('main section')
+.forEach(section=>section.classList.add('hide'))
+
+$(button.dataset.page).classList.remove('hide')
+
+document.querySelectorAll('nav button')
+.forEach(b=>b.classList.remove('on'))
+
+button.classList.add('on')
+
+})
+
+})
+
+$('addStock').addEventListener('click',()=>{
+
+stocks.push({
+code:'2330',
+name:'新持股',
+shares:0,
+cost:0,
+price:0,
+prev:0,
+div:0
+})
+
+save()
+render()
+
+toast('已新增持股')
+
+})
+
+$('resetStocks').addEventListener('click',()=>{
+
+stocks=JSON.parse(JSON.stringify(defaultStocks))
+
+save()
+render()
+
+toast('已恢復範例')
+
+})
+
+$('saveSettings').addEventListener('click',()=>{
+
+settings={
+cash:Number($('cash').value),
+monthly:Number($('monthly').value),
+rate:Number($('rate').value),
+yield:Number($('yield').value),
+inflation:Number($('inflation').value),
+target:Number($('target').value)
+}
+
+save()
+render()
+
+toast('設定已儲存')
+
+})
+
+$('stressButton').addEventListener('click',()=>{
+
+const year=Number($('crashYear').value)
+const drop=Number($('crashPct').value)/100
+
+let p=marketValue()
+
+for(let y=1;y<=10;y++){
+
+for(let m=0;m<12;m++){
+
+let r=y===year?-drop:settings.rate/100
+
+p*=Math.pow(1+r,1/12)
+
+p+=settings.monthly
+
+}
+
+}
+
+$('stressResult').textContent=
+`正常10年：${money(future(10))}；第 ${year} 年下跌 ${$('crashPct').value}% 後：約 ${money(p)}。`
+
+})
+
+render()
+</script>
+
+</body>
+</html>
